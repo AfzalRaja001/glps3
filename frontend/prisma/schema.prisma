@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Camera {
+  id               String      @id @default(uuid())
+  name             String
+  location         String
+  active           Boolean     @default(true)
+  calibrationConfig String      // JSON string of polygons
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  images           Image[]
+  violations       Violation[]
+}
+
+model Image {
+  id              String      @id @default(uuid())
+  cameraId        String
+  camera          Camera      @relation(fields: [cameraId], references: [id])
+  originalUrl     String
+  processedUrl    String?
+  timestamp       DateTime    @default(now())
+  qualityScore    Float?
+  detections      Detection[]
+  violations      Violation[]
+  createdAt       DateTime    @default(now())
+}
+
+model Detection {
+  id              String      @id @default(uuid())
+  imageId         String
+  image           Image       @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  className       String
+  confidence      Float
+  bboxXMin        Float
+  bboxYMin        Float
+  bboxXMax        Float
+  bboxYMax        Float
+  attributesJson  String?     // JSON string for extra data like OCR text
+}
+
+model Violation {
+  id                String      @id @default(uuid())
+  imageId           String
+  image             Image       @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  cameraId          String
+  camera            Camera      @relation(fields: [cameraId], references: [id])
+  violationType     String
+  confidence        Float
+  status            String      @default("pending") // pending, approved, rejected
+  explanationJson   String      // JSON string of rule engine explanations
+  evidenceUrl       String?
+  plateText         String?
+  ocrConfidence     Float?
+  createdAt         DateTime    @default(now())
+  reviews           Review[]
+}
+
+model Review {
+  id              String      @id @default(uuid())
+  violationId     String
+  violation       Violation   @relation(fields: [violationId], references: [id], onDelete: Cascade)
+  decision        String      // approved, rejected, corrected
+  correctedLabel  String?     // JSON string of corrections
+  notes           String?
+  reviewedAt      DateTime    @default(now())
+}
